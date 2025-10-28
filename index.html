@@ -197,6 +197,8 @@
             outputIframe.src = "about:blank";
 
             if (language === 'python') {
+                outputIframe.style.display = 'none';
+                outputPython.style.display = 'block';
                 Sk.configure({ output: (text) => {
                     outputPython.innerHTML += text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
                 }});
@@ -204,6 +206,8 @@
                     return Sk.importMainWithBody("<stdin>", false, code, true);
                 });
             } else if (language === 'html' || language === 'css' || language === 'javascript') {
+                outputIframe.style.display = 'block';
+                outputPython.style.display = 'none';
                 const iframeDoc = outputIframe.contentWindow.document;
                 iframeDoc.open();
                 iframeDoc.write(code);
