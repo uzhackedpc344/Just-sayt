@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Editor</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --background-color-dark: #1a1a1a;
+            --text-color-dark: #f0f0f0;
+            --background-color-light: #ffffff;
+            --text-color-light: #333333;
+            --border-color: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        body.dark-mode {
+            background-color: var(--background-color-dark);
+            color: var(--text-color-dark);
+        }
+
+        body.light-mode {
+            background-color: var(--background-color-light);
+            color: var(--text-color-light);
+        }
+
+        .navbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 20%;
+            padding: 1rem;
+            overflow-y: auto;
+            border-right: 1px solid var(--border-color);
+        }
+
+        .editor-container {
+            width: 50%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .output-container {
+            width: 30%;
+            padding: 1rem;
+            overflow-y: auto;
+            border-left: 1px solid var(--border-color);
+        }
+
+        .bottom-bar {
+            padding: 0.5rem 1rem;
+            border-top: 1px solid var(--border-color);
+            text-align: right;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #357abd;
+        }
+
+        #tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .tab {
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            border-right: 1px solid var(--border-color);
+        }
+
+        .tab.active {
+            background-color: var(--primary-color);
+            color: white;
+        }
+    </style>
+</head>
+<body class="dark-mode">
+
+    <div class="navbar">
+        <div class="logo"><b>Code Editor</b></div>
+        <div class="actions">
+            <select id="language-selector">
+                <option value="python">Python</option>
+                <option value="html">HTML</option>
+                <option value="css">CSS</option>
+                <option value="javascript">JavaScript</option>
+            </select>
+            <button id="theme-toggle">Light Mode</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="sidebar" id="file-explorer">
+            <h3>File Explorer</h3>
+            <button id="new-file">New File</button>
+            <button id="new-folder">New Folder</button>
+            <ul id="file-list"></ul>
+        </div>
+        <div class="editor-container">
+            <div id="tabs"></div>
+            <div id="editor"></div>
+        </div>
+        <div class="output-container">
+            <h3>Output</h3>
+            <iframe id="output-iframe" style="width: 100%; height: 95%; border: none;"></iframe>
+            <div id="output-python"></div>
+        </div>
+    </div>
+
+    <div class="bottom-bar">
+        <button id="run-button">Run</button>
+        <button id="clear-button">Clear</button>
+        <button id="save-button">Save</button>
+    </div>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/material-darker.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/python/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/xml/xml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/css/css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/skulpt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/skulpt-stdlib.js"></script>
+
+    <script>
+        const themeToggle = document.getElementById('theme-toggle');
+        const body = document.body;
+        const editorDiv = document.getElementById('editor');
+        const runButton = document.getElementById('run-button');
+        const clearButton = document.getElementById('clear-button');
+        const outputPython = document.getElementById('output-python');
+        const outputIframe = document.getElementById('output-iframe');
+        const languageSelector = document.getElementById('language-selector');
+
+        let editor = CodeMirror(editorDiv, {
+            lineNumbers: true,
+            theme: "material-darker",
+            mode: 'python'
+        });
+
+        themeToggle.addEventListener('click', () => {
+            body.classList.toggle('dark-mode');
+            body.classList.toggle('light-mode');
+
+            const isDarkMode = body.classList.contains('dark-mode');
+            editor.setOption("theme", isDarkMode ? "material-darker" : "default");
+
+            if (body.classList.contains('light-mode')) {
+                themeToggle.textContent = 'Dark Mode';
+            } else {
+                themeToggle.textContent = 'Light Mode';
+            }
+        });
+
+        languageSelector.addEventListener('change', (e) => {
+            let mode = e.target.value;
+            if(mode === 'html') mode = 'xml';
+            editor.setOption("mode", mode);
+        });
+
+        function runCode() {
+            const code = editor.getValue();
+            const language = languageSelector.value;
+
+            outputPython.innerHTML = '';
+            outputIframe.src = "about:blank";
+
+            if (language === 'python') {
+                outputIframe.style.display = 'none';
+                outputPython.style.display = 'block';
+                Sk.configure({ output: (text) => {
+                    outputPython.innerHTML += text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                }});
+                Sk.misceval.asyncToPromise(() => {
+                    return Sk.importMainWithBody("<stdin>", false, code, true);
+                });
+            } else if (language === 'html' || language === 'css' || language === 'javascript') {
+                outputIframe.style.display = 'block';
+                outputPython.style.display = 'none';
+                const iframeDoc = outputIframe.contentWindow.document;
+                iframeDoc.open();
+                iframeDoc.write(code);
+                iframeDoc.close();
+            }
+        }
+
+        runButton.addEventListener('click', runCode);
+        clearButton.addEventListener('click', () => {
+            editor.setValue('');
+            outputPython.innerHTML = '';
+            outputIframe.src = "about:blank";
+        });
+
+        const fileList = document.getElementById('file-list');
+        const newFileButton = document.getElementById('new-file');
+        const newFolderButton = document.getElementById('new-folder');
+        const tabsDiv = document.getElementById('tabs');
+
+        let fileSystem = JSON.parse(localStorage.getItem('fileSystem')) || {
+            "welcome.py": "print('Hello, World!')"
+        };
+        let openFiles = [];
+        let activeFile = null;
+
+        function renderFileSystem(fs = fileSystem, parentElement = fileList, path = '') {
+            parentElement.innerHTML = '';
+            for (const name in fs) {
+                const newPath = path ? `${path}/${name}` : name;
+                const li = document.createElement('li');
+                if (typeof fs[name] === 'object') {
+                    li.innerHTML = `<span class="folder">📁 ${name}</span>`;
+                    const ul = document.createElement('ul');
+                    ul.style.display = 'none'; // Initially collapsed
+                    li.querySelector('.folder').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        ul.style.display = ul.style.display === 'none' ? 'block' : 'none';
+                    });
+                    li.appendChild(ul);
+                    renderFileSystem(fs[name], ul, newPath);
+                } else {
+                    let icon = '📄';
+                    if (name.endsWith('.py')) icon = '🐍';
+                    if (name.endsWith('.html')) icon = '🌐';
+                    if (name.endsWith('.css')) icon = '🎨';
+                    if (name.endsWith('.js')) icon = '📜';
+                    li.innerHTML = `<span class="file">${icon} ${name}</span>`;
+                    li.querySelector('.file').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openFile(newPath, fs[name]);
+                    });
+                }
+                const deleteBtn = document.createElement('button');
+                deleteBtn.textContent = '❌';
+                deleteBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    deleteItem(newPath);
+                };
+                li.appendChild(deleteBtn);
+                parentElement.appendChild(li);
+            }
+        }
+
+        function deleteItem(path) {
+            if (confirm(`Are you sure you want to delete ${path}?`)) {
+                let parts = path.split('/');
+                let current = fileSystem;
+                for (let i = 0; i < parts.length - 1; i++) {
+                    current = current[parts[i]];
+                }
+                delete current[parts.pop()];
+                localStorage.setItem('fileSystem', JSON.stringify(fileSystem));
+                renderFileSystem();
+                // Close tab if open
+                const index = openFiles.indexOf(path);
+                if (index > -1) {
+                    openFiles.splice(index, 1);
+                    if (activeFile === path) {
+                        if (openFiles.length > 0) {
+                            openFile(openFiles[0], getFileContent(openFiles[0]));
+                        } else {
+                            editor.setValue('');
+                            activeFile = null;
+                        }
+                    }
+                    renderTabs();
+                }
+            }
+        }
+
+        function openFile(path, content) {
+            if (!openFiles.includes(path)) {
+                openFiles.push(path);
+            }
+            activeFile = path;
+            editor.setValue(content);
+            renderTabs();
+        }
+
+        function renderTabs() {
+            tabsDiv.innerHTML = '';
+            openFiles.forEach(path => {
+                const tab = document.createElement('div');
+                tab.className = 'tab' + (path === activeFile ? ' active' : '');
+                tab.textContent = path.split('/').pop();
+                tab.addEventListener('click', () => openFile(path, getFileContent(path)));
+                tabsDiv.appendChild(tab);
+            });
+        }
+
+        function getFileContent(path) {
+            let parts = path.split('/');
+            let current = fileSystem;
+            for (let i = 0; i < parts.length - 1; i++) {
+                current = current[parts[i]];
+            }
+            return current[parts.pop()];
+        }
+
+        newFileButton.addEventListener('click', () => {
+            const fileName = prompt("Enter file name:");
+            if (fileName && !fileSystem.hasOwnProperty(fileName)) {
+                fileSystem[fileName] = '';
+                localStorage.setItem('fileSystem', JSON.stringify(fileSystem));
+                renderFileSystem();
+            } else if (fileName) {
+                alert("File already exists.");
+            }
+        });
+
+        newFolderButton.addEventListener('click', () => {
+            const folderName = prompt("Enter folder name:");
+            if (folderName && !fileSystem.hasOwnProperty(folderName)) {
+                fileSystem[folderName] = {};
+                localStorage.setItem('fileSystem', JSON.stringify(fileSystem));
+                renderFileSystem();
+            } else if (folderName) {
+                alert("Folder already exists.");
+            }
+        });
+
+        document.getElementById('save-button').addEventListener('click', () => {
+            if(activeFile) {
+                 let parts = activeFile.split('/');
+                let current = fileSystem;
+                for (let i = 0; i < parts.length - 1; i++) {
+                    current = current[parts[i]];
+                }
+                current[parts.pop()] = editor.getValue();
+                localStorage.setItem('fileSystem', JSON.stringify(fileSystem));
+                alert(activeFile + " saved.");
+            }
+        });
+
+        renderFileSystem();
+        openFile("welcome.py", fileSystem["welcome.py"]);
+
+    </script>
+</body>
+</html>
